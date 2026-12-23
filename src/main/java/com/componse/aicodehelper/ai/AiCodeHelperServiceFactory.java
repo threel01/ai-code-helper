@@ -21,8 +21,8 @@ public class AiCodeHelperServiceFactory {
     private ContentRetriever contentRetriever;
     @Resource
     private McpToolProvider mcpToolProvider;
-    @Resource
-    private StreamingChatModel qwenStreamingChatModel;
+    @Resource(name = "compatibleStreamingChatModel")
+    private StreamingChatModel streamingChatModel;
     @Bean(name = "aiCodeHelperServiceOriginal")
     public AiCodeHelperService aiCodeHelperService() {
         //会话记忆，保存10条
@@ -30,7 +30,7 @@ public class AiCodeHelperServiceFactory {
         //构造服务对象
         AiCodeHelperService aiCodeHelperService = AiServices.builder(AiCodeHelperService.class)
                 .chatModel(myQwenChatModel)
-                .streamingChatModel(qwenStreamingChatModel)//流式输出
+                .streamingChatModel(streamingChatModel)//流式输出
                 .chatMemory(chatMemory)//会话记忆
                 .chatMemoryProvider(memoryId ->MessageWindowChatMemory.withMaxMessages(10))//每个会话独立存储
                 .contentRetriever(contentRetriever)//RAG 内容检索器

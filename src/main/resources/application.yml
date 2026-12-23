@@ -13,6 +13,10 @@ spring:
     password: ${MYSQL_PASSWORD}
   thymeleaf:
     mode: HTML5
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
 langchain4j:
   community:
     dashscope:
@@ -25,5 +29,6 @@ langchain4j:
       streaming-chat-model:
         model-name: ${MODEL_NAME}
         api-key: ${MODEL_API_KEY}
+        is-multimodal-model: true
 bigmodel:
   api-key: ${BIGMODEL_API_KEY} #智谱mcp密钥
