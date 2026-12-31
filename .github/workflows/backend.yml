@@ -5,7 +5,9 @@ on:
     branches:
       - master
   workflow_dispatch:
-
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,3 +50,66 @@ jobs:
 
           docker push "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:latest"
+      - name: 安装阿里云 CLI
+        uses: aliyun/setup-aliyun-cli-action@v1
+
+      - name: 临时放行 Actions SSH
+        id: allow_ssh
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          RUNNER_IP: ${{ steps.runner_ip.outputs.ip }}
+        run: |
+          aliyun ecs AuthorizeSecurityGroup \
+            --RegionId cn-wulanchabu \
+            --SecurityGroupId sg-0jlbt0bpbdfoglioon7h \
+            --IpProtocol tcp \
+            --PortRange 22/22 \
+            --SourceCidrIp "$RUNNER_IP/32" \
+            --Policy accept \
+            --Priority 100 \
+            --Description "GitHub-Actions-${GITHUB_RUN_ID}"
+
+      - name: SSH 部署后端
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 "$HOME/.ssh"
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+          ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            -o ConnectionAttempts=3 \
+            "$SSH_USER@$SSH_HOST" \
+            'sudo -n /usr/local/sbin/deploy-ai-backend'
+
+      - name: 删除临时 SSH 规则
+        if: ${{ always() && steps.allow_ssh.outcome == 'success' }}
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          RUNNER_IP: ${{ steps.runner_ip.outputs.ip }}
+        run: |
+          aliyun ecs RevokeSecurityGroup \
+            --RegionId cn-wulanchabu \
+            --SecurityGroupId sg-0jlbt0bpbdfoglioon7h \
+            --IpProtocol tcp \
+            --PortRange 22/22 \
+            --SourceCidrIp "$RUNNER_IP/32" \
+            --Policy accept \
+            --Priority 100
+
+      - name: 清理部署私钥
+        if: ${{ always() }}
+        run: rm -f "$HOME/.ssh/deploy_key"
