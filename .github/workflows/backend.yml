@@ -61,6 +61,7 @@ jobs:
           RUNNER_IP: ${{ steps.runner_ip.outputs.ip }}
         run: |
           aliyun ecs AuthorizeSecurityGroup \
+            --region cn-wulanchabu \
             --RegionId cn-wulanchabu \
             --SecurityGroupId sg-0jlbt0bpbdfoglioon7h \
             --IpProtocol tcp \
@@ -102,6 +103,7 @@ jobs:
           RUNNER_IP: ${{ steps.runner_ip.outputs.ip }}
         run: |
           aliyun ecs RevokeSecurityGroup \
+            --region cn-wulanchabu \
             --RegionId cn-wulanchabu \
             --SecurityGroupId sg-0jlbt0bpbdfoglioon7h \
             --IpProtocol tcp \
